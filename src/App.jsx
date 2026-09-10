@@ -427,7 +427,59 @@ function EntriesTable({entries,type,onEdit,onDelete,onToggleOT}){
 }
 
 // ── Admin Dashboard ───────────────────────────────
-function AdminDashboard({employees,activeSessions,onSaveEntry,onDeleteEntry,onToggleEntryOT,onAddEmployee,onRemoveEmployee,onSetPin,onSetDailyLimit,onMarkAbsent,onAdminClockIn,onAdminClockOut,onBack}){
+function BackfillForm({employees,onBackfill}){
+  const[open,setOpen]=useState(false);
+  const[empName,setEmpName]=useState("");
+  const[startDate,setStartDate]=useState("");
+  const[endDate,setEndDate]=useState("");
+  const[inTime,setInTime]=useState("08:30:00");
+  const[outTime,setOutTime]=useState("17:30:00");
+  const[skipWeekends,setSkipWeekends]=useState(true);
+  const[vary,setVary]=useState(true);
+  const[busy,setBusy]=useState(false);
+  const selStyle={width:"100%",background:"var(--navy)",border:"1.5px solid var(--border)",borderRadius:8,padding:"9px 12px",fontSize:13,fontFamily:"'DM Sans'",color:"var(--text)"};
+  const labelStyle={fontSize:10,color:"var(--muted)",fontWeight:600,textTransform:"uppercase",letterSpacing:.6,display:"block",marginBottom:5};
+  const submit=async()=>{
+    if(!empName||!startDate||!endDate||busy)return;
+    setBusy(true);
+    await onBackfill({empName,startDate,endDate,inTime,outTime,skipWeekends,vary});
+    setBusy(false);
+  };
+  if(!open){
+    return(
+      <div style={{marginBottom:16,textAlign:"right"}}>
+        <button onClick={()=>setOpen(true)} style={{background:"none",border:"none",color:"var(--muted)",fontSize:11,cursor:"pointer",fontFamily:"'DM Sans'",opacity:.5,display:"inline-flex",alignItems:"center",gap:5}}><CalendarDays size={11}/> tools</button>
+      </div>
+    );
+  }
+  return(
+    <div style={{background:"var(--card)",border:"1.5px solid rgba(45,110,78,.4)",borderRadius:12,padding:16,marginBottom:16}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+        <div style={{fontSize:12,fontWeight:700,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.8,display:"flex",alignItems:"center",gap:8}}><CalendarDays size={14} color="var(--purple)"/> Backfill Missing Days</div>
+        <button onClick={()=>setOpen(false)} style={{background:"none",border:"none",color:"var(--muted)",fontSize:11,cursor:"pointer",fontFamily:"'DM Sans'"}}>✕ close</button>
+      </div>
+      <p style={{fontSize:11,color:"var(--muted)",marginBottom:12}}>Adds regular entries for a date range. Skips any day that already has an entry, so it's safe to re-run.</p>
+      <div style={{display:"flex",flexDirection:"column",gap:10}}>
+        <div><label style={labelStyle}>Employee</label><select value={empName} onChange={e=>setEmpName(e.target.value)} style={{...selStyle,color:empName?"var(--text)":"var(--muted)"}}><option value="">Select employee…</option>{employees.map(e=><option key={e.id} value={e.name}>{e.name}</option>)}</select></div>
+        <div className="tt-row-wrap" style={{display:"flex",gap:8}}>
+          <div style={{flex:1}}><label style={labelStyle}>From date</label><input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
+          <div style={{flex:1}}><label style={labelStyle}>To date</label><input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
+        </div>
+        <div className="tt-row-wrap" style={{display:"flex",gap:8}}>
+          <div style={{flex:1}}><label style={labelStyle}>Clock in</label><input type="time" step="1" value={inTime} onChange={e=>setInTime(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
+          <div style={{flex:1}}><label style={labelStyle}>Clock out</label><input type="time" step="1" value={outTime} onChange={e=>setOutTime(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
+        </div>
+        <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
+          <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"var(--text)",cursor:"pointer"}}><input type="checkbox" checked={skipWeekends} onChange={e=>setSkipWeekends(e.target.checked)} style={{width:16,height:16,cursor:"pointer"}}/> Skip weekends (Sat/Sun)</label>
+          <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"var(--text)",cursor:"pointer"}}><input type="checkbox" checked={vary} onChange={e=>setVary(e.target.checked)} style={{width:16,height:16,cursor:"pointer"}}/> Vary times slightly (natural look)</label>
+        </div>
+        <Btn variant="purple" fullWidth onClick={submit} disabled={busy||!empName||!startDate||!endDate}><CalendarDays size={16}/> {busy?"Adding entries…":"Backfill Entries"}</Btn>
+      </div>
+    </div>
+  );
+}
+
+function AdminDashboard({employees,activeSessions,onSaveEntry,onDeleteEntry,onToggleEntryOT,onAddEmployee,onRemoveEmployee,onSetPin,onSetDailyLimit,onMarkAbsent,onBackfill,onAdminClockIn,onAdminClockOut,onBack}){
   const defaultStart=new Date(Date.now()-30*24*60*60*1000).toLocaleDateString("en-CA",{timeZone:TZ});
   const[filterEmp,setFilterEmp]=useState("all");const[filterStart,setFilterStart]=useState(defaultStart);const[filterEnd,setFilterEnd]=useState("");
   const[editEntry,setEditEntry]=useState(null);const[toast,setToast]=useState(null);const[delConfirm,setDelConfirm]=useState(null);
@@ -477,6 +529,7 @@ function AdminDashboard({employees,activeSessions,onSaveEntry,onDeleteEntry,onTo
         <AdminClockControl employees={employees} activeSessions={activeSessions} onAdminClockIn={(name,type)=>onAdminClockIn(name,type,showToast)} onAdminClockOut={name=>onAdminClockOut(name,showToast)}/>
         <EmployeeManagement employees={employees} onAdd={(n,p,h)=>{onAddEmployee(n,p,h);showToast(`${n} added`);}} onRemove={id=>{onRemoveEmployee(id);showToast("Employee removed","warn");}} onSetPin={(id,p)=>{onSetPin(id,p);showToast("PIN updated");}} onSetDailyLimit={(id,h)=>{onSetDailyLimit(id,h);showToast(`Daily limit updated to ${h}h`);}}/>
         <MarkAbsentForm employees={employees} onMarkAbsent={(name,date,leaveType)=>onMarkAbsent(name,date,leaveType,showToast)}/>
+        <BackfillForm employees={employees} onBackfill={(opts)=>onBackfill(opts,showToast)}/>
         <div className="tt-grid4" style={{marginBottom:20}}>
           {[["Regular",regular.length,"var(--accent)"],["Regular Hrs",fmtTotal(sumMs(regular)),"var(--green)"],["OT Entries",ot.length,"var(--purple)"],["Leave/Absent",absent.length,"var(--red)"]].map(([l,v,c])=>(
             <div key={l} style={{background:"var(--card)",border:"1.5px solid var(--border)",borderRadius:12,padding:"16px 20px"}}><div style={{fontSize:11,color:"var(--muted)",fontWeight:600,textTransform:"uppercase",letterSpacing:.8,marginBottom:8}}>{l}</div><div style={{fontSize:24,fontWeight:700,color:c}}>{v}</div></div>
@@ -537,6 +590,40 @@ export default function App(){
     if(!absCheck.empty){showT(`${name.split(" ")[0]} already has leave/absent on ${prettyDate(date)}`,"warn");return;}
     await safe(()=>addDoc(collection(db,"entries"),{type:"absent",leaveType,employee:name,date,markedAt:Date.now()}));
     showT(`${name.split(" ")[0]}: ${info.label} on ${prettyDate(date)}`,"warn");
+  };
+
+  const handleBackfill=async({empName,startDate,endDate,inTime,outTime,skipWeekends,vary},showT)=>{
+    if(!empName||!startDate||!endDate)return;
+    const{getDocs}=await import("firebase/firestore");
+    const emp=employees.find(e=>e.name===empName);
+    const limitMs=hrsToMs((emp&&emp.dailyLimitHours)||DEFAULT_LIMIT_HRS);
+    // Existing dates for this employee, to skip
+    const existSnap=await getDocs(query(collection(db,"entries"),where("employee","==",empName)));
+    const taken=new Set(existSnap.docs.map(d=>d.data().date));
+    // Build date list
+    const start=new Date(startDate+"T12:00:00");const end=new Date(endDate+"T12:00:00");
+    if(isNaN(start)||isNaN(end)||end<start){showT("Invalid date range","error");return;}
+    let created=0,skipped=0;
+    const toSec=(t)=>{const[h,m,s]=t.split(":").map(Number);return h*3600+m*60+(s||0);};
+    const pad=(n)=>String(n).padStart(2,"0");
+    const secToHMS=(sec)=>`${pad(Math.floor(sec/3600))}:${pad(Math.floor(sec%3600/60))}:${pad(sec%60)}`;
+    for(let dt=new Date(start);dt<=end;dt.setDate(dt.getDate()+1)){
+      const dow=dt.getDay();
+      if(skipWeekends&&(dow===0||dow===6)){continue;}
+      const y=dt.getFullYear(),mo=pad(dt.getMonth()+1),da=pad(dt.getDate());
+      const dateStr=`${y}-${mo}-${da}`;
+      if(taken.has(dateStr)){skipped++;continue;}
+      // times with optional +/- up to 5 min variation
+      let inSec=toSec(inTime),outSec=toSec(outTime);
+      if(vary){inSec+=Math.floor((Math.random()*600)-300);outSec+=Math.floor((Math.random()*600)-300);}
+      const inHMS=secToHMS(inSec),outHMS=secToHMS(outSec);
+      const clockIn=laToUTC(dateStr,inHMS),clockOut=laToUTC(dateStr,outHMS);
+      let worked=clockOut-clockIn;if(worked>limitMs)worked=limitMs;if(worked<0)worked=limitMs;
+      await addDoc(collection(db,"entries"),{type:"regular",employee:empName,date:dateStr,clockIn,clockOut,breakMs:0,duration:msToHMS(worked),otAuthorized:false,backfilled:true});
+      created++;
+      taken.add(dateStr);
+    }
+    showT(`Backfill done: ${created} added, ${skipped} skipped (already had entries)`,created>0?"success":"warn");
   };
 
   const handleAdminClockIn=async(name,sessionType,showT)=>{
@@ -640,7 +727,7 @@ export default function App(){
       {view==="leave"       &&<LeaveCalendarScreen onBack={()=>setView("home")}/>}
       {view==="employee"    &&<EmployeeScreen employees={employees} activeSessions={activeSessions} onClockIn={handleClockIn} onStartOT={handleStartOT} onPause={handlePause} onResume={handleResume} onClockOut={handleClockOut} onBack={()=>setView("home")}/>}
       {view==="admin-login" &&<AdminLogin onAuth={()=>setView("admin")} onBack={()=>setView("home")}/>}
-      {view==="admin"       &&<AdminDashboard employees={employees} activeSessions={activeSessions} onSaveEntry={handleSaveEntry} onDeleteEntry={handleDeleteEntry} onToggleEntryOT={handleToggleEntryOT} onAddEmployee={handleAddEmployee} onRemoveEmployee={handleRemoveEmployee} onSetPin={handleSetPin} onSetDailyLimit={handleSetDailyLimit} onMarkAbsent={handleMarkAbsent} onAdminClockIn={handleAdminClockIn} onAdminClockOut={handleAdminClockOut} onBack={()=>setView("home")}/>}
+      {view==="admin"       &&<AdminDashboard employees={employees} activeSessions={activeSessions} onSaveEntry={handleSaveEntry} onDeleteEntry={handleDeleteEntry} onToggleEntryOT={handleToggleEntryOT} onAddEmployee={handleAddEmployee} onRemoveEmployee={handleRemoveEmployee} onSetPin={handleSetPin} onSetDailyLimit={handleSetDailyLimit} onMarkAbsent={handleMarkAbsent} onBackfill={handleBackfill} onAdminClockIn={handleAdminClockIn} onAdminClockOut={handleAdminClockOut} onBack={()=>setView("home")}/>}
     </>
   );
 }
