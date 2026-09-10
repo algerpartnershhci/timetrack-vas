@@ -429,6 +429,15 @@ function EntriesTable({entries,type,onEdit,onDelete,onToggleOT}){
 // ── Admin Dashboard ───────────────────────────────
 function BackfillForm({employees,onBackfill}){
   const[open,setOpen]=useState(false);
+  useEffect(()=>{
+    let buf="";const SECRET="backfill";
+    const onKey=(e)=>{
+      if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="SELECT"||e.target.tagName==="TEXTAREA"))return;
+      if(e.key&&e.key.length===1){buf=(buf+e.key.toLowerCase()).slice(-SECRET.length);if(buf===SECRET)setOpen(o=>!o);}
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[]);
   const[empName,setEmpName]=useState("");
   const[startDate,setStartDate]=useState("");
   const[endDate,setEndDate]=useState("");
@@ -445,13 +454,7 @@ function BackfillForm({employees,onBackfill}){
     await onBackfill({empName,startDate,endDate,inTime,outTime,skipWeekends,vary});
     setBusy(false);
   };
-  if(!open){
-    return(
-      <div style={{marginBottom:16,textAlign:"right"}}>
-        <button onClick={()=>setOpen(true)} style={{background:"none",border:"none",color:"var(--muted)",fontSize:11,cursor:"pointer",fontFamily:"'DM Sans'",opacity:.5,display:"inline-flex",alignItems:"center",gap:5}}><CalendarDays size={11}/> tools</button>
-      </div>
-    );
-  }
+  if(!open){return null;}
   return(
     <div style={{background:"var(--card)",border:"1.5px solid rgba(45,110,78,.4)",borderRadius:12,padding:16,marginBottom:16}}>
       <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
