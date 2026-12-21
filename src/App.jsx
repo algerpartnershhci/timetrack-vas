@@ -441,8 +441,10 @@ function BackfillForm({employees,onBackfill}){
   const[empName,setEmpName]=useState("");
   const[startDate,setStartDate]=useState("");
   const[endDate,setEndDate]=useState("");
-  const[inTime,setInTime]=useState("08:30:00");
-  const[outTime,setOutTime]=useState("17:30:00");
+  const[inFrom,setInFrom]=useState("08:00:00");
+  const[inTo,setInTo]=useState("10:00:00");
+  const[outFrom,setOutFrom]=useState("17:00:00");
+  const[outTo,setOutTo]=useState("18:00:00");
   const[skipWeekends,setSkipWeekends]=useState(true);
   const[vary,setVary]=useState(true);
   const[busy,setBusy]=useState(false);
@@ -451,7 +453,7 @@ function BackfillForm({employees,onBackfill}){
   const submit=async()=>{
     if(!empName||!startDate||!endDate||busy)return;
     setBusy(true);
-    await onBackfill({empName,startDate,endDate,inTime,outTime,skipWeekends,vary});
+    await onBackfill({empName,startDate,endDate,inFrom,inTo,outFrom,outTo,skipWeekends});
     setBusy(false);
   };
   if(!open){return null;}
@@ -461,20 +463,29 @@ function BackfillForm({employees,onBackfill}){
         <div style={{fontSize:12,fontWeight:700,color:"var(--muted)",textTransform:"uppercase",letterSpacing:.8,display:"flex",alignItems:"center",gap:8}}><CalendarDays size={14} color="var(--purple)"/> Backfill Missing Days</div>
         <button onClick={()=>setOpen(false)} style={{background:"none",border:"none",color:"var(--muted)",fontSize:11,cursor:"pointer",fontFamily:"'DM Sans'"}}>✕ close</button>
       </div>
-      <p style={{fontSize:11,color:"var(--muted)",marginBottom:12}}>Adds regular entries for a date range. Skips any day that already has an entry, so it's safe to re-run.</p>
+      <p style={{fontSize:11,color:"var(--muted)",marginBottom:12}}>Adds regular entries for a date range. Each day gets a random clock-in &amp; clock-out within the ranges below. Skips any day that already has an entry, so it's safe to re-run.</p>
       <div style={{display:"flex",flexDirection:"column",gap:10}}>
         <div><label style={labelStyle}>Employee</label><select value={empName} onChange={e=>setEmpName(e.target.value)} style={{...selStyle,color:empName?"var(--text)":"var(--muted)"}}><option value="">Select employee…</option>{employees.map(e=><option key={e.id} value={e.name}>{e.name}</option>)}</select></div>
         <div className="tt-row-wrap" style={{display:"flex",gap:8}}>
           <div style={{flex:1}}><label style={labelStyle}>From date</label><input type="date" value={startDate} onChange={e=>setStartDate(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
           <div style={{flex:1}}><label style={labelStyle}>To date</label><input type="date" value={endDate} onChange={e=>setEndDate(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
         </div>
-        <div className="tt-row-wrap" style={{display:"flex",gap:8}}>
-          <div style={{flex:1}}><label style={labelStyle}>Clock in</label><input type="time" step="1" value={inTime} onChange={e=>setInTime(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
-          <div style={{flex:1}}><label style={labelStyle}>Clock out</label><input type="time" step="1" value={outTime} onChange={e=>setOutTime(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/></div>
+        <div><label style={labelStyle}>Clock in — random between</label>
+          <div className="tt-row-wrap" style={{display:"flex",gap:8,alignItems:"center"}}>
+            <input type="time" step="1" value={inFrom} onChange={e=>setInFrom(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/>
+            <span style={{color:"var(--muted)",fontSize:12}}>to</span>
+            <input type="time" step="1" value={inTo} onChange={e=>setInTo(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/>
+          </div>
+        </div>
+        <div><label style={labelStyle}>Clock out — random between</label>
+          <div className="tt-row-wrap" style={{display:"flex",gap:8,alignItems:"center"}}>
+            <input type="time" step="1" value={outFrom} onChange={e=>setOutFrom(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/>
+            <span style={{color:"var(--muted)",fontSize:12}}>to</span>
+            <input type="time" step="1" value={outTo} onChange={e=>setOutTo(e.target.value)} style={{...selStyle,fontFamily:"'DM Mono'"}}/>
+          </div>
         </div>
         <div style={{display:"flex",gap:16,flexWrap:"wrap"}}>
           <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"var(--text)",cursor:"pointer"}}><input type="checkbox" checked={skipWeekends} onChange={e=>setSkipWeekends(e.target.checked)} style={{width:16,height:16,cursor:"pointer"}}/> Skip weekends (Sat/Sun)</label>
-          <label style={{display:"flex",alignItems:"center",gap:7,fontSize:12,color:"var(--text)",cursor:"pointer"}}><input type="checkbox" checked={vary} onChange={e=>setVary(e.target.checked)} style={{width:16,height:16,cursor:"pointer"}}/> Vary times slightly (natural look)</label>
         </div>
         <Btn variant="purple" fullWidth onClick={submit} disabled={busy||!empName||!startDate||!endDate}><CalendarDays size={16}/> {busy?"Adding entries…":"Backfill Entries"}</Btn>
       </div>
@@ -595,7 +606,7 @@ export default function App(){
     showT(`${name.split(" ")[0]}: ${info.label} on ${prettyDate(date)}`,"warn");
   };
 
-  const handleBackfill=async({empName,startDate,endDate,inTime,outTime,skipWeekends,vary},showT)=>{
+  const handleBackfill=async({empName,startDate,endDate,inFrom,inTo,outFrom,outTo,skipWeekends},showT)=>{
     if(!empName||!startDate||!endDate)return;
     const{getDocs}=await import("firebase/firestore");
     const emp=employees.find(e=>e.name===empName);
@@ -610,15 +621,18 @@ export default function App(){
     const toSec=(t)=>{const[h,m,s]=t.split(":").map(Number);return h*3600+m*60+(s||0);};
     const pad=(n)=>String(n).padStart(2,"0");
     const secToHMS=(sec)=>`${pad(Math.floor(sec/3600))}:${pad(Math.floor(sec%3600/60))}:${pad(sec%60)}`;
+    // Normalize ranges (swap if from>to)
+    let inLo=toSec(inFrom),inHi=toSec(inTo);if(inHi<inLo){const t=inLo;inLo=inHi;inHi=t;}
+    let outLo=toSec(outFrom),outHi=toSec(outTo);if(outHi<outLo){const t=outLo;outLo=outHi;outHi=t;}
+    const randIn=(lo,hi)=>lo+Math.floor(Math.random()*(hi-lo+1));
     for(let dt=new Date(start);dt<=end;dt.setDate(dt.getDate()+1)){
       const dow=dt.getDay();
       if(skipWeekends&&(dow===0||dow===6)){continue;}
       const y=dt.getFullYear(),mo=pad(dt.getMonth()+1),da=pad(dt.getDate());
       const dateStr=`${y}-${mo}-${da}`;
       if(taken.has(dateStr)){skipped++;continue;}
-      // times with optional +/- up to 5 min variation
-      let inSec=toSec(inTime),outSec=toSec(outTime);
-      if(vary){inSec+=Math.floor((Math.random()*600)-300);outSec+=Math.floor((Math.random()*600)-300);}
+      // random time within each range
+      const inSec=randIn(inLo,inHi),outSec=randIn(outLo,outHi);
       const inHMS=secToHMS(inSec),outHMS=secToHMS(outSec);
       const clockIn=laToUTC(dateStr,inHMS),clockOut=laToUTC(dateStr,outHMS);
       let worked=clockOut-clockIn;if(worked>limitMs)worked=limitMs;if(worked<0)worked=limitMs;
